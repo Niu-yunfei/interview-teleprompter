@@ -30,6 +30,36 @@
 .answer-cues span{background:#f1f3f7;border-radius:7px;padding:4px 9px;font-size:12px;color:#596273}
 .answer-intro{color:var(--muted);font-size:13px;margin-top:-5px}
 @media(max-width:850px){.hotword-layout{grid-template-columns:1fr}.hotword-sidebar{position:static;max-height:none}}
+
+.field-label{display:block;font-size:12px;font-weight:700;color:#596273;margin:10px 0 6px}
+.question-input,.mode-select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 11px;font:inherit;font-size:13px;background:#fff;color:var(--text);outline:none}
+.question-input:focus,.mode-select:focus{border-color:#9aafff}
+.mode-row{margin-bottom:12px}
+.recommendation{background:#f1f5ff;border:1px solid #dce5ff;color:#44557d;border-radius:10px;padding:10px 11px;font-size:12px;margin:10px 0}
+.answer-kicker{font-size:12px;color:var(--muted);margin:4px 0 14px}
+.answer-block{border-top:1px solid var(--line);padding:17px 0}
+.answer-block h3{font-size:15px;margin:0 0 9px}
+.answer-block p{margin:0;color:#303844;font-size:calc(15px * var(--ui-scale));line-height:1.95;white-space:pre-line}
+.answer-block ul{margin:8px 0 0;padding-left:20px;color:#303844}
+.answer-block li{margin:5px 0}
+.answer-cues{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.answer-cues span{background:#f1f3f7;border-radius:7px;padding:4px 9px;font-size:12px;color:#596273}
+.answer-script{background:#f8f9fc;border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+.answer-script p{font-size:calc(15px * var(--ui-scale));line-height:2}
+.answer-warning{font-size:12px;color:#7b6540;background:#fff8e9;border-radius:9px;padding:10px 12px;margin-top:12px}
+@media(max-width:850px){.hotword-layout{grid-template-columns:1fr}.hotword-sidebar{position:static;max-height:none}}
+
+.voice-panel{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px;margin-bottom:9px}
+.voice-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.voice-status{font-size:12px;color:var(--muted)}
+.voice-status.live{color:#16834a;font-weight:700}
+.voice-help{font-size:11px;color:var(--muted);line-height:1.55;margin:9px 0 0}
+.voice-meter{height:18px;display:none;align-items:center;gap:3px;margin-top:8px}
+.voice-meter.active{display:flex}
+.voice-meter i{display:block;width:3px;height:6px;background:#35a66a;border-radius:4px;animation:voicePulse .65s ease-in-out infinite alternate}
+.voice-meter i:nth-child(2n){animation-delay:.15s}.voice-meter i:nth-child(3n){animation-delay:.3s}
+@keyframes voicePulse{to{height:17px}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 </style></head><body><div class="app">
 <header class="top"><div><div class="eyebrow">INTERVIEW NOTES</div><h1 class="title">面试提词器</h1><p class="sub">点击模块，再点击知识点标题，查看对应的 30K 标准口述回答。</p></div><div class="top-tools">
 <div class="scale-control"><label for="scaleSlider">界面大小</label><input id="scaleSlider" type="range" min="80" max="140" step="5" value="100" aria-label="调整页面宽度和字体大小"><span class="scale-value" id="scaleValue">100%</span></div>
@@ -45,7 +75,28 @@
 <div class="hotword-layout">
 <aside class="hotword-sidebar">
 <div class="sidehead"><h2>选择热点词汇</h2><span class="small" id="selectedCount">已选 0 项</span></div>
-<p class="hotword-tip">根据面试官的问题，点击相关词汇。可以跨模块组合，不需要按原目录查找。</p>
+<p class="hotword-tip">先输入或概括面试官的问题，系统会判断回答类型并推荐热词；也可以手动跨模块选择。</p>
+<label class="field-label" for="interviewQuestion">面试官的问题</label>
+<div class="voice-panel">
+  <div class="voice-controls">
+    <button type="button" class="btn primary" id="startVoice"><span aria-hidden="true">🎙</span> 开始聆听</button>
+    <button type="button" class="btn" id="stopVoice" disabled>完成识别</button>
+    <span class="voice-status" id="voiceStatus" role="status">等待语音输入</span>
+  </div>
+  <div class="voice-meter" id="voiceMeter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p class="voice-help" id="voiceHelp">点击「开始聆听」，允许麦克风权限；面试官说完后点击「完成识别」，系统会自动组织回答。</p>
+</div>
+<textarea id="interviewQuestion" class="question-input" rows="3" placeholder="语音识别结果会显示在这里，也可以手动输入作为备用。"></textarea>
+<div class="mode-row">
+  <label class="field-label" for="answerMode">回答模式</label>
+  <select id="answerMode" class="mode-select">
+    <option value="auto">自动识别</option>
+    <option value="technical">技术原理型</option>
+    <option value="practice">项目实践型</option>
+    <option value="challenge">项目挑战型</option>
+  </select>
+</div>
+<div id="recommendation" class="recommendation" hidden></div>
 <div id="hotwordGroups"></div>
 <div class="actions"><button class="btn" id="clearWords">清空选择</button><button class="btn primary" id="generateAnswer">组织回答</button></div>
 </aside>
@@ -120,63 +171,239 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// 热词组合器：热词连接原知识模块，生成按面试表达顺序组织的口述提纲。
+
+// 热词组合器 V1：按问题类型组织回答，并把热词映射到知识原理和项目表达。
 const hotwordGroups = [
- {group:"组件与页面性能",items:[
-  ["React.memo","04｜React 性能优化"],["useMemo / useCallback","04｜React 性能优化"],["Props 引用稳定性","04｜React 性能优化"],["组件拆分与状态边界","04｜React 性能优化"],["页面加载与代码分割","05｜前端工程化"],["CDN 与资源缓存","05｜前端工程化"]
+ {group:"React 组件与页面性能",items:[
+  ["React.memo","04｜React 性能优化"],["useMemo / useCallback","04｜React 性能优化"],["Props 引用稳定性","04｜React 性能优化"],["组件拆分与状态边界","04｜React 性能优化"],["Context 更新","02 / 04｜Hooks 与性能"],["React Profiler","04｜React 性能优化"],["页面加载与代码分割","05｜前端工程化"],["CDN 与资源缓存","05｜前端工程化"]
  ]},
- {group:"列表与渲染性能",items:[
-  ["虚拟列表","04｜React 性能优化"],["FlatList","07｜RN 实战"],["getItemLayout","07｜RN 实战"],["稳定 Key","04 / 07｜性能与 RN 实战"],["分页加载","07｜RN 实战"],["FlatList 批量渲染参数","07｜RN 实战"]
+ {group:"列表与 RN 渲染性能",items:[
+  ["虚拟列表","04｜React 性能优化"],["FlatList","07｜RN 实战"],["getItemLayout","07｜RN 实战"],["稳定 Key","04 / 07｜性能与 RN 实战"],["分页加载","07｜RN 实战"],["FlatList 批量渲染参数","07｜RN 实战"],["JS / UI 线程","06｜RN 原生架构"],["JS FPS / UI FPS","06 / 07｜RN 性能"]
  ]},
- {group:"实时消息与数据更新",items:[
-  ["SSE 流式消息","08｜项目深挖"],["消息数据分层","08｜项目深挖"],["messageId 定点更新","07 / 08｜RN 实战与项目"],["批量渲染","04 / 07 / 08｜跨模块"],["WebSocket 与断线重连","07｜RN 实战"],["消息去重与顺序","07｜RN 实战"]
+ {group:"实时消息与异步机制",items:[
+  ["SSE 流式消息","08｜项目深挖"],["消息数据分层","08｜项目深挖"],["messageId 定点更新","07 / 08｜RN 实战与项目"],["批量渲染","04 / 07 / 08｜跨模块"],["WebSocket 与断线重连","07｜RN 实战"],["消息去重与顺序","07｜RN 实战"],["Promise pending","01｜JavaScript"],["宏任务与微任务","01｜JavaScript"],["请求超时与取消","01 / 08｜JS 与项目"]
  ]},
- {group:"原生性能与定位验证",items:[
-  ["JS / UI 线程","06｜RN 原生架构"],["JS FPS / UI FPS","06 / 07｜RN 性能"],["性能监控","04 / 06 / 07｜性能定位"],["React Profiler","04｜React 性能优化"],["真机性能监控","07｜RN 实战"],["长任务与主线程","04 / 05｜性能与工程化"],["性能收益与复测","08｜项目深挖"]
+ {group:"项目分析、方案与结果",items:[
+  ["问题定位与复现","04 / 07｜性能排查"],["方案拆分与技术取舍","08｜项目深挖"],["性能监控","04 / 06 / 07｜性能定位"],["真机性能监控","07｜RN 实战"],["性能收益与复测","08｜项目深挖"],["S3 上传流程","08｜项目深挖"],["视频任务轮询","08｜项目深挖"],["Redux 状态管理","02 / 08｜状态管理"]
  ]}
 ];
-const hotwordSelection = new Set(["虚拟列表","FlatList","SSE 流式消息","消息数据分层","批量渲染","性能监控","getItemLayout","分页加载","稳定 Key"]);
+
+const hotwordMeta = {
+ "React.memo":{kind:"technical",detail:"React.memo 是组件级的性能优化手段。默认对前后两次 Props 的每个属性做浅比较；Props 未变化时可以跳过由父组件更新引起的子组件重新渲染。它不能阻止组件自身 State 或所消费 Context 变化引起的更新。",pitfall:"对象、数组和函数如果每次 render 都重新创建，引用会变化，浅比较仍会判定 Props 不同。"},
+ "useMemo / useCallback":{kind:"technical",detail:"useMemo 缓存计算结果，useCallback 缓存函数引用，依赖项变化时才重新计算或创建。它们常用于稳定传给 memo 子组件的引用，或避免昂贵计算重复执行。",pitfall:"缓存本身也有成本，不应给所有变量和函数都加；依赖项必须完整，避免拿到过期闭包。"},
+ "Props 引用稳定性":{kind:"technical",detail:"React.memo 默认浅比较 Props。父组件重新渲染时，如果传入对象、数组或内联函数重新创建，即使内容相同，引用也不同，子组件仍可能重新渲染。应结合数据结构、useMemo/useCallback 和组件边界处理。"},
+ "组件拆分与状态边界":{kind:"technical",detail:"把变化频率不同、职责不同的区域拆开，并尽量把状态放在真正需要它的最近公共父级，避免无关区域订阅或接收高频状态。拆分要服务于更新边界，而不是越细越好。"},
+ "Context 更新":{kind:"technical",detail:"Provider 的 value 变化会让消费该 Context 的组件重新渲染。可以拆分 Context、稳定 value 引用，或把高频状态放到更合适的状态管理层，缩小订阅范围。"},
+ "React Profiler":{kind:"technical",detail:"使用 React Profiler 观察提交次数、组件耗时和重复渲染，先确认哪个组件在什么交互下重复更新，再针对数据引用、状态边界或列表渲染做优化。优化后用相同操作复测。"},
+ "虚拟列表":{kind:"technical",detail:"虚拟列表只渲染可视区域及其附近的少量项目，而不是一次性创建全部 DOM/原生视图，降低节点数量、布局和绘制成本。需要处理滚动窗口、动态高度、复用和数据更新。"},
+ "FlatList":{kind:"technical",detail:"React Native 的 FlatList 基于虚拟化思想，按窗口渲染列表项。需要提供稳定的 keyExtractor，合理配置 initialNumToRender、maxToRenderPerBatch、windowSize、updateCellsBatchingPeriod，并结合真实设备调优。"},
+ "getItemLayout":{kind:"technical",detail:"当列表项高度固定或可准确预知时，getItemLayout 提供每项的 length 和 offset，减少运行时测量，改善滚动定位效率。动态高度列表不能随意套用固定高度。"},
+ "稳定 Key":{kind:"technical",detail:"Key 用于帮助 React 识别列表项身份和复用节点。应使用稳定且唯一的业务 ID，不要使用可能随插入、删除而变化的数组 index，否则可能出现状态错位和不必要的重建。"},
+ "分页加载":{kind:"technical",detail:"分页控制单次进入内存和参与渲染的数据规模。需要管理页码或游标、加载状态、重复请求、去重、排序，以及滚动触底时的节流和错误重试。"},
+ "FlatList 批量渲染参数":{kind:"technical",detail:"FlatList 的窗口大小和批量渲染参数需要在滚动流畅度、首屏速度和内存占用之间权衡。参数没有通用最优值，应基于真实设备、列表项复杂度和滚动场景调试。"},
+ "SSE 流式消息":{kind:"technical",detail:"SSE 是服务端向客户端单向推送事件的机制，适合模型生成内容持续返回的场景。前端需要处理事件解析、消息关联、完成/失败状态、连接中断和资源清理。"},
+ "消息数据分层":{kind:"technical",detail:"将相对稳定的历史消息与正在生成的消息分开管理，避免每次增量到达都重建整份历史列表。更新时尽量只改变目标消息及必要的列表引用。"},
+ "messageId 定点更新":{kind:"technical",detail:"使用稳定 messageId 找到正在生成的消息，只更新对应消息内容和状态。要考虑消息不存在、重复事件、乱序、结束事件和列表不可变更新。"},
+ "批量渲染":{kind:"technical",detail:"高频数据先进入缓冲区，再按时间窗口或批次合并状态更新，降低更新频率。需要在结束、停止、失败时刷新剩余缓冲，避免尾部内容丢失；批量间隔应通过体验和性能验证确定。"},
+ "WebSocket 与断线重连":{kind:"technical",detail:"WebSocket 支持双向通信，适合需要客户端与服务端持续交互的场景。断线后要有重连退避、心跳、连接状态、消息序号或补偿拉取，避免重复和丢失。"},
+ "消息去重与顺序":{kind:"technical",detail:"可以用 messageId 或服务端序列号去重，并依据服务端顺序字段排序。不能只依赖客户端到达时间，因为网络和异步处理可能导致乱序。"},
+ "JS / UI 线程":{kind:"technical",detail:"RN 中 JS 线程负责业务逻辑和 React 更新相关工作，原生 UI 线程负责原生视图相关操作。JS 长任务或高频计算可能影响 JS 响应；原生布局、绘制压力则可能影响 UI 帧率，需要区分定位。"},
+ "JS FPS / UI FPS":{kind:"technical",detail:"分别观察 JS 和 UI 帧率，帮助判断卡顿更偏向 JS 执行还是原生视图渲染。它们是定位线索，不是单独的根因结论，还要结合性能分析工具和可复现操作。"},
+ "Promise pending":{kind:"technical",detail:"Promise 一旦 pending，只有执行 resolve 或 reject 才会敲定状态。then 回调返回的 Promise 也会影响后续链的状态；需要检查是否有分支没有 resolve/reject、是否漏 return、是否存在永不结束的请求。未处理 rejection 是错误处理问题，不等于主线程一直等待。"},
+ "宏任务与微任务":{kind:"technical",detail:"当前同步代码执行完后，事件循环会处理微任务队列；通常会持续清空微任务，再进入后续任务和渲染机会。微任务不断递归添加可能推迟渲染和后续任务；长时间同步任务也会阻塞主线程。"},
+ "请求超时与取消":{kind:"technical",detail:"网络请求一直 pending 时，需要区分请求尚未完成、网络层挂起、服务端迟迟未响应和前端逻辑没有正确处理。可设置超时、使用 AbortController 取消请求，并在 finally 中恢复 loading 状态、向用户反馈。"},
+ "问题定位与复现":{kind:"practice",detail:"先稳定复现并明确影响范围，再通过浏览器 Network、控制台、性能面板或 RN 真机工具收集证据。把现象拆成网络、业务逻辑、JS 执行、渲染和原生层逐层排查，避免未定位就直接改代码。"},
+ "方案拆分与技术取舍":{kind:"challenge",detail:"把目标拆成可验证的小步骤，先处理风险最高、收益最明确的部分；比较实现成本、性能收益、兼容性和维护成本，必要时先做小范围验证，再逐步扩大。"},
+ "性能监控":{kind:"practice",detail:"优化前先建立基线，记录可复现操作下的渲染次数、耗时、帧率或资源指标；优化后用相同设备、数据量和路径复测，并观察线上异常。"},
+ "真机性能监控":{kind:"practice",detail:"RN 性能需要在目标真机和接近真实业务数据下验证，开发模式数据可能失真。结合 JS/UI FPS、原生工具和实际滚动/交互场景定位瓶颈。"},
+ "性能收益与复测":{kind:"practice",detail:"收益应对应最初的问题，例如减少重复渲染、降低列表节点数量、改善滚动稳定性或减少高频更新。没有保留量化数据时，只描述真实观察到的变化，不编造提升百分比。"},
+ "页面加载与代码分割":{kind:"technical",detail:"通过动态 import 和路由懒加载把非首屏代码拆分为独立 chunk，降低首屏必须下载和解析的 JavaScript 体积。要关注拆分粒度、请求数量和加载时机。"},
+ "CDN 与资源缓存":{kind:"technical",detail:"静态资源部署到 CDN，结合文件内容 hash 和合理 Cache-Control 缓存策略。带 hash 的资源可长期缓存，HTML 入口通常需要较短缓存或重新验证，避免版本更新后引用旧资源。"},
+ "S3 上传流程":{kind:"practice",detail:"常见流程是前端向业务后端申请预签名 URL，再直接向对象存储上传文件，上传完成后通知业务后端记录文件信息。密钥不应放在前端，需处理进度、失败重试和文件校验。"},
+ "视频任务轮询":{kind:"practice",detail:"提交生成任务后保存任务 ID，根据服务端返回的状态轮询进度；需要控制轮询间隔、终止条件、页面离开后的清理，以及失败和超时处理。"},
+ "Redux 状态管理":{kind:"technical",detail:"把跨页面共享、需要统一管理的业务状态放入 Redux，按业务域拆分 state 和 action；局部输入状态不必全部提升到全局，避免全局状态过大和无关订阅。"}
+};
+
+let hotwordSelection = new Set();
+let currentRecommended = [];
+const $id = id => document.getElementById(id);
 function renderHotwords(){
- const root=$("hotwordGroups");
- root.innerHTML=hotwordGroups.map((g,gi)=>`<section class="word-group"><h3>${g.group}</h3><div class="word-chips">${g.items.map(([w,src])=>`<button type="button" class="word-chip ${hotwordSelection.has(w)?"selected":""}" data-word="${w}">${hotwordSelection.has(w)?"✓ ":""}${w}<span class="word-source">${src}</span></button>`).join("")}</div></section>`).join("");
+ const root=$id("hotwordGroups");
+ root.innerHTML=hotwordGroups.map(g=>`<section class="word-group"><h3>${g.group}</h3><div class="word-chips">${g.items.map(([w,src])=>`<button type="button" class="word-chip ${hotwordSelection.has(w)?"selected":""}" data-word="${w}">${hotwordSelection.has(w)?"✓ ":""}${w}<span class="word-source">${src}</span></button>`).join("")}</div></section>`).join("");
  root.querySelectorAll("[data-word]").forEach(b=>b.addEventListener("click",()=>{
    const w=b.dataset.word; hotwordSelection.has(w)?hotwordSelection.delete(w):hotwordSelection.add(w); renderHotwords();
  }));
- $("selectedCount").textContent=`已选 ${hotwordSelection.size} 项`;
+ $id("selectedCount").textContent=`已选 ${hotwordSelection.size} 项`;
 }
-function selectedHas(...words){return words.some(w=>hotwordSelection.has(w))}
+function detectMode(q){
+ const s=q.toLowerCase();
+ if(/最大.*挑战|挑战|困难|棘手|怎么处理|怎么解决|规划|方案/.test(s)) return "challenge";
+ if(/项目|做过|实践|优化|收益|效果|业务/.test(s)) return "practice";
+ return "technical";
+}
+function recommendWords(q){
+ const s=q.toLowerCase();
+ let words=[];
+ if(/性能|卡顿|优化|渲染|列表/.test(s)) words.push("React.memo","Props 引用稳定性","虚拟列表","FlatList","getItemLayout","性能监控","性能收益与复测");
+ if(/项目|挑战|困难|解决|规划|方案/.test(s)) words.push("问题定位与复现","方案拆分与技术取舍","SSE 流式消息","消息数据分层","messageId 定点更新","批量渲染","性能收益与复测");
+ if(/接口|请求|不返回|pending|promise|事件循环|微任务/.test(s)) words.push("Promise pending","宏任务与微任务","请求超时与取消","问题定位与复现");
+ if(/上传|s3|文件/.test(s)) words.push("S3 上传流程","问题定位与复现","方案拆分与技术取舍");
+ if(/视频|轮询|生成任务/.test(s)) words.push("视频任务轮询","问题定位与复现","方案拆分与技术取舍");
+ if(/rn|原生|真机|fps/.test(s)) words.push("JS / UI 线程","JS FPS / UI FPS","真机性能监控","FlatList");
+ if(!words.length) words=["问题定位与复现","方案拆分与技术取舍","React.memo","性能监控"];
+ return [...new Set(words)];
+}
+function showRecommendations(words){
+ currentRecommended=words;
+ const box=$id("recommendation");
+ box.hidden=false;
+ box.innerHTML=`<b>推荐热词</b><div class="answer-cues">${words.map(w=>`<button class="word-chip" data-recommend="${w}" type="button">${w}　＋</button>`).join("")}</div>`;
+ box.querySelectorAll("[data-recommend]").forEach(b=>b.onclick=()=>{hotwordSelection.add(b.dataset.recommend);renderHotwords();b.textContent="已添加："+b.dataset.recommend;b.disabled=true;});
+}
+function buildTechnicalAnswer(selected){
+ const details=selected.map(w=>[w,hotwordMeta[w]]).filter(x=>x[1]);
+ const intro="我会先明确这个问题要解决的具体瓶颈，再解释对应机制和适用边界。性能优化不是简单堆 API，而是先通过现象和数据定位，再选择影响范围最小、可验证的方案。";
+ return [
+  ["回答切入点",intro],
+  ...details.map(([w,m])=>[w,m.detail+(m.pitfall?" "+m.pitfall:"")]),
+  ["收束与验证","最后我会回到实际场景验证：在相同设备、数据量和操作路径下对比优化前后的表现，同时检查是否引入额外内存、复杂度或兼容性问题。"]
+ ];
+}
+function buildPracticeAnswer(selected){
+ const details=selected.map(w=>[w,hotwordMeta[w]]).filter(x=>x[1]);
+ const sections=[
+  ["先说明业务场景","我会先交代这项工作的业务背景、用户操作路径，以及当时观察到的具体问题，避免一开始只罗列技术名词。"]
+ ];
+ details.forEach(([w,m])=>sections.push([w,m.detail]));
+ sections.push(["如何证明有效","我会围绕原问题设定验证指标，例如错误率、耗时、重复渲染次数、列表滚动稳定性或用户操作是否恢复正常。没有实际记录的数据不会编造，会明确区分客观数据和项目中的实际观察。"]);
+ return sections;
+}
+function buildChallengeAnswer(selected){
+ const details=selected.map(w=>[w,hotwordMeta[w]]).filter(x=>x[1]);
+ const challengeWords=selected.filter(w=>["SSE 流式消息","消息数据分层","messageId 定点更新","批量渲染","FlatList","Promise pending","请求超时与取消","S3 上传流程","视频任务轮询","Redux 状态管理"].includes(w));
+ let caseIntro="我会选择一个自己实际参与、细节能够讲清楚的案例，而不是泛泛地说项目很复杂。先说明业务背景、影响范围，以及为什么这个问题难以直接处理。";
+ let plan="接下来我会先复现问题并收集证据，再把问题拆成数据流、状态管理、异步流程和界面表现几个环节；比较不同方案的实现成本、风险和维护性，先验证关键路径，再分阶段落地。";
+ let action=challengeWords.length?challengeWords.map(w=>hotwordMeta[w]?.detail||"").filter(Boolean).join(" "):"实施时先解决核心链路，再补充异常处理、边界状态和回归验证。";
+ let outcome="最后说明问题是否解决、影响范围是否收敛，以及通过什么方式验证。若没有量化数据，就如实描述可观察到的改善，不虚构百分比。";
+ return [
+  ["1. 项目背景与挑战",caseIntro],
+  ["2. 分析与定位","我会先稳定复现，明确触发条件和影响范围；结合日志、Network、性能工具或真机表现逐层排查，区分是接口/服务端、异步逻辑、状态更新还是渲染瓶颈。"],
+  ["3. 方案规划与取舍",plan],
+  ["4. 具体实施",action],
+  ["5. 结果与复盘",outcome]
+ ];
+}
 function generateHotwordAnswer(){
+ const q=$id("interviewQuestion").value.trim();
+ if(!hotwordSelection.size && !q){$id("answerContent").innerHTML='<div class="empty">先输入面试官的问题，或至少选择一个热点词汇。</div>';return;}
+ const chosenMode=$id("answerMode").value;
+ const mode=chosenMode==="auto"?(q?detectMode(q):"technical"):chosenMode;
+ if(q && !hotwordSelection.size){hotwordSelection=new Set(recommendWords(q));renderHotwords();}
  const selected=[...hotwordSelection];
- if(!selected.length){$("answerContent").innerHTML='<div class="empty">请至少选择一个热点词汇。</div>';return}
- const hasList=selectedHas("虚拟列表","FlatList","getItemLayout","分页加载","稳定 Key","FlatList 批量渲染参数");
- const hasStream=selectedHas("SSE 流式消息","消息数据分层","messageId 定点更新","批量渲染","消息去重与顺序");
- const hasReact=selectedHas("React.memo","useMemo / useCallback","Props 引用稳定性","组件拆分与状态边界");
- const hasNative=selectedHas("JS / UI 线程","JS FPS / UI FPS","性能监控","真机性能监控");
- const hasWeb=selectedHas("页面加载与代码分割","CDN 与资源缓存");
- const sections=[];
- let opening="我理解的前端性能优化不是单独使用某一个 API，而是先定位瓶颈，再从渲染范围、更新频率、资源加载和运行环境几个层面选择合适的方案。";
- if(hasReact||hasList||hasStream||hasWeb) sections.push(["一、我了解的优化方向",opening+
-   (hasReact?" 在 React 层面，可以通过 React.memo、稳定 Props 引用和合理拆分组件，减少不必要的重复渲染。":"")+
-   (hasList?" 对大数据列表，重点是虚拟化、分页、稳定 Key，以及在固定高度场景下使用 getItemLayout，减少同时参与渲染的列表项。":"")+
-   (hasStream?" 对高频实时数据，重点是控制更新粒度，通过缓冲和批量刷新降低频繁 render 的开销。":"")+
-   (hasWeb?" 对页面加载，则可以通过动态 import、代码分割和静态资源缓存控制首屏加载成本。":""),
-   selected.filter(w=>["React.memo","useMemo / useCallback","Props 引用稳定性","组件拆分与状态边界","虚拟列表","FlatList","getItemLayout","分页加载","稳定 Key","FlatList 批量渲染参数","批量渲染","页面加载与代码分割","CDN 与资源缓存"].includes(w))]);
- if(hasList) sections.push(["二、项目实践：React Native 列表", "在 React Native 项目中，聊天列表是一个需要重点关注的场景。针对消息数量增长后列表渲染和滚动负担的问题，可以从 FlatList 虚拟化入手，结合分页加载控制数据规模；列表项使用稳定的业务 Key，固定高度场景下提供 getItemLayout，减少运行时测量成本。FlatList 的窗口和批量渲染参数则需要结合真实设备、消息高度和滚动场景调试，而不是直接套用固定值。",selected.filter(w=>["FlatList","虚拟列表","getItemLayout","分页加载","稳定 Key","FlatList 批量渲染参数"].includes(w))]);
- if(hasStream) sections.push(["三、项目实践：AI 对话流式消息", "在 AI 对话场景中，SSE 会持续返回生成内容。这里的关键不是每收到一个数据片段就更新整份消息列表，而是把历史消息与正在生成的消息分开管理，按 messageId 定点更新当前生成消息，并将高频增量先缓冲，再按合适的时间窗口批量刷新。这样可以尽量保持历史消息引用稳定，缩小每次更新影响的范围。还需要在生成结束、停止或失败时刷新剩余缓冲并清理任务。",selected.filter(w=>["SSE 流式消息","消息数据分层","messageId 定点更新","批量渲染","消息去重与顺序"].includes(w))]);
- if(hasNative) sections.push(["四、如何定位和验证", "定位时我会先在真实设备和可复现操作下区分 JS 线程与 UI 线程问题，结合 JS FPS、UI FPS、React Profiler，以及必要的原生性能工具观察瓶颈。如果 JS FPS 下降，会重点检查长时间 JS 计算和高频状态更新；如果 UI FPS 下降，则进一步检查原生视图层级、布局和绘制。",selected.filter(w=>["JS / UI 线程","JS FPS / UI FPS","性能监控","React Profiler","真机性能监控","长任务与主线程"].includes(w))]);
- if(!hasNative) sections.push(["四、收益与验证方式","收益不能只用“性能更好”概括。我会从列表滚动是否更稳定、首屏和分页加载是否更平滑、消息到达时界面是否减少卡顿，以及组件重复渲染是否减少等方面验证。若项目没有保留前后对比的帧率或耗时数据，我会如实说明，不给出未经测量的提升百分比；理想情况下会在相同设备、相同数据量和相同操作路径下复测。",selected.filter(w=>["性能收益与复测"].includes(w))]);
- const cueLine=selected.join(" · ");
- $("answerContent").innerHTML=`<div class="crumb">热词组合 / ${selected.length} 个关键词</div><h2>跨模块回答提纲</h2><span class="status">根据已选热词组织 · 面试口述版</span><p class="answer-intro">回答顺序：优化认知 → 项目实践 → 定位验证 → 实际收益。可以自然展开，不需要逐字照读。</p>
- <section class="answer-block"><h3>本次选中的热点词汇</h3><div class="answer-cues">${selected.map(w=>`<span>${w}</span>`).join("")}</div></section>
- ${sections.map(([title,body,cues])=>`<section class="answer-block"><h3>${title}</h3><p>${body}</p><div class="answer-cues">${cues.map(w=>`<span>${w}</span>`).join("")}</div></section>`).join("")}
- <section class="answer-block"><h3>回答时的提醒</h3><p>先讲一个最有把握的项目案例，其他案例作为补充；讲清楚问题、定位、方案和收益。项目中实际做过的内容与理解过的技术方案要区分，未测量的数据不要编造。</p></section>
- <div class="actions"><button class="btn" id="copyAnswer">复制回答</button></div>`;
- $("copyAnswer").onclick=async()=>{const text=sections.map(x=>x[0]+"\n"+x[1]).join("\n\n");try{await navigator.clipboard.writeText(text);$("copyAnswer").textContent="已复制";}catch(e){$("copyAnswer").textContent="复制失败，请手动选择";}};
+ const labels={technical:"技术原理型",practice:"项目实践型",challenge:"项目挑战型"};
+ const sections=mode==="challenge"?buildChallengeAnswer(selected):mode==="practice"?buildPracticeAnswer(selected):buildTechnicalAnswer(selected);
+ const cueHtml=selected.map(w=>`<span>${w}</span>`).join("");
+ const paragraphs=sections.map(([title,body])=>`<section class="answer-block"><h3>${title}</h3><p>${body}</p></section>`).join("");
+ const script=sections.map(([title,body])=>title+"。"+body).join("\n\n");
+ $id("answerContent").innerHTML=`
+ <div class="crumb">热词组合 / ${labels[mode]} / ${selected.length} 个关联词</div>
+ <h2>${q||"根据已选热词组织回答"}</h2>
+ <div class="status">${labels[mode]} · 跨模块回答 V1</div>
+ <p class="answer-kicker">建议按以下顺序表达：先建立上下文，再讲技术判断和行动，最后落到验证结果。不要逐字背诵。</p>
+ <section class="answer-block"><h3>本次回答使用的热词</h3><div class="answer-cues">${cueHtml}</div></section>
+ ${paragraphs}
+ <div class="answer-warning">真实性提醒：回答中的原理说明可以作为知识储备；项目实践部分只保留你亲自参与或能准确解释的内容。若某个方案只是你现在提出的改进思路，不要说成已经上线。</div>
+ <section class="answer-script"><h3>连续口述版</h3><p>${script}</p><div class="actions"><button class="btn primary" id="copyAnswer">复制完整回答</button></div></section>`;
+ $id("copyAnswer").onclick=async()=>{try{await navigator.clipboard.writeText(script);$id("copyAnswer").textContent="已复制";}catch(e){$id("copyAnswer").textContent="请手动复制";}};
 }
-$("knowledgeTab").addEventListener("click",()=>{ $("knowledgeView").hidden=false;$("hotwordView").hidden=true;$("knowledgeTab").classList.add("active");$("hotwordTab").classList.remove("active");});
-$("hotwordTab").addEventListener("click",()=>{ $("knowledgeView").hidden=true;$("hotwordView").hidden=false;$("hotwordTab").classList.add("active");$("knowledgeTab").classList.remove("active");renderHotwords();});
-$("clearWords").addEventListener("click",()=>{hotwordSelection.clear();renderHotwords();});
-$("generateAnswer").addEventListener("click",generateHotwordAnswer);
+
+// 浏览器原生语音识别：仅在用户主动点击后请求麦克风权限。
+(function setupVoiceRecognition(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const start=$id("startVoice"), stop=$id("stopVoice"), status=$id("voiceStatus");
+ const help=$id("voiceHelp"), meter=$id("voiceMeter"), question=$id("interviewQuestion");
+ let recognition=null, listening=false, finalTranscript="";
+ function setStatus(message,live=false){
+   status.textContent=message;status.classList.toggle("live",live);
+   meter.classList.toggle("active",live);
+   start.disabled=live;stop.disabled=!live;
+ }
+ function finishRecognition(shouldGenerate){
+   if(recognition && listening){try{recognition.stop();}catch(e){}}
+   listening=false;setStatus("识别已结束");
+   if(shouldGenerate && question.value.trim()){
+     if($id("answerMode").value==="auto") $id("answerMode").value=detectMode(question.value);
+     generateHotwordAnswer();
+   }
+ }
+ if(!SpeechRecognition){
+   start.disabled=true;
+   setStatus("当前浏览器不支持语音识别");
+   help.textContent="请使用支持 Web Speech API 的 Chrome 浏览器，或直接在下方手动输入问题。";
+   return;
+ }
+ recognition=new SpeechRecognition();
+ recognition.lang="zh-CN";
+ recognition.continuous=true;
+ recognition.interimResults=true;
+ recognition.maxAlternatives=1;
+ recognition.onstart=()=>{
+   listening=true;finalTranscript=question.value.trim();
+   setStatus("正在聆听面试官提问…",true);
+   help.textContent="正在识别语音。面试官说完后点击「完成识别」，系统会自动生成回答。";
+ };
+ recognition.onresult=(event)=>{
+   let interim="";
+   for(let i=event.resultIndex;i<event.results.length;i++){
+     const transcript=event.results[i][0].transcript;
+     if(event.results[i].isFinal) finalTranscript+=transcript;
+     else interim+=transcript;
+   }
+   question.value=(finalTranscript+interim).trim();
+   question.dispatchEvent(new Event("input",{bubbles:true}));
+ };
+ recognition.onerror=(event)=>{
+   const messages={
+     "not-allowed":"麦克风权限被拒绝，请在浏览器地址栏允许麦克风。",
+     "service-not-allowed":"浏览器语音识别服务不可用。",
+     "no-speech":"没有检测到语音，请重新开始。",
+     "audio-capture":"未找到可用麦克风。",
+     "network":"语音识别网络服务连接失败。"
+   };
+   setStatus(messages[event.error]||("语音识别出错："+event.error));
+   help.textContent="可以重新尝试，或使用下方文本框手动输入。";
+ };
+ recognition.onend=()=>{
+   listening=false;setStatus("识别已结束");
+   help.textContent=question.value.trim()?"识别完成，可以检查文字后点击「组织回答」。":"没有识别到有效内容，请重试或手动输入。";
+   // 不自动生成，给用户机会修正识别文本。
+ };
+ start.addEventListener("click",()=>{
+   if(listening)return;
+   finalTranscript=question.value.trim();
+   if(finalTranscript) finalTranscript+=" ";
+   try{recognition.start();}catch(e){setStatus("无法启动识别，请稍后重试。");}
+ });
+ stop.addEventListener("click",()=>{
+   if(!listening)return;
+   try{recognition.stop();}catch(e){}
+   listening=false;setStatus("正在整理识别结果…");
+ });
+})();
+
+$id("interviewQuestion").addEventListener("input",()=>{
+ const q=$id("interviewQuestion").value.trim();
+ if(q) showRecommendations(recommendWords(q)); else $id("recommendation").hidden=true;
+});
+$id("interviewQuestion").addEventListener("change",()=>{
+ const q=$id("interviewQuestion").value.trim();
+ if(q && $id("answerMode").value==="auto") $id("answerMode").value=detectMode(q);
+});
+$id("answerMode").addEventListener("change",()=>{});
+$id("hotwordTab").addEventListener("click",()=>{ $id("knowledgeView").hidden=true;$id("hotwordView").hidden=false;$id("hotwordTab").classList.add("active");$id("knowledgeTab").classList.remove("active");renderHotwords();});
+$id("knowledgeTab").addEventListener("click",()=>{ $id("knowledgeView").hidden=false;$id("hotwordView").hidden=true;$id("knowledgeTab").classList.add("active");$id("hotwordTab").classList.remove("active");});
+$id("clearWords").addEventListener("click",()=>{hotwordSelection.clear();renderHotwords();});
+$id("generateAnswer").addEventListener("click",generateHotwordAnswer);
 
 renderAll();
 </script></body></html>
